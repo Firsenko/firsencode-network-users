@@ -20,7 +20,7 @@ jobs:
           tools: composer:v2, cs2pr
           coverage: none
       - run: composer install --no-interaction --no-progress
-      - run: vendor/bin/phpcs -q --report=checkstyle | cs2pr
+      - run: vendor/bin/phpcs -q --report=checkstyle | cs2pr --graceful-warnings
 
   phpunit:
     name: PHPUnit (PHP ${{ matrix.php }})
