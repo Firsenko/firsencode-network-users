@@ -1,0 +1,20 @@
+# Files left out of the release ZIP (scripts/build-release.sh, WP.org deploy).
+/.git
+/.github
+/.gitignore
+/.gitattributes
+/.distignore
+/.editorconfig
+/vendor
+/node_modules
+/dist
+/tests
+/scripts
+/composer.json
+/composer.lock
+/phpcs.xml.dist
+/phpunit.xml.dist
+/README.md
+/.phpunit.result.cache
+/languages/*.po
+/languages/*.mo

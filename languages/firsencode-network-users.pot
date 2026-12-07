@@ -1,0 +1,94 @@
+# Copyright (C) 2026 Firsencode
+# This file is distributed under the GPL v2 or later.
+msgid ""
+msgstr ""
+"Project-Id-Version: Firsencode Network Users 1.2.0\n"
+"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/firsencode-network-users\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"POT-Creation-Date: 2026-12-07T15:00:32+00:00\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"X-Generator: WP-CLI 2.12.0\n"
+"X-Domain: firsencode-network-users\n"
+
+#. Plugin Name of the plugin
+#: firsencode-network-users.php
+#: includes/class-firsencode-network-users-admin.php:75
+#: includes/views/admin-page.php:23
+msgid "Firsencode Network Users"
+msgstr ""
+
+#. Description of the plugin
+#: firsencode-network-users.php
+msgid "See every user of a multisite network in one table, filter by role, search, and remove users from sites in bulk."
+msgstr ""
+
+#. Author of the plugin
+#: firsencode-network-users.php
+msgid "Firsencode"
+msgstr ""
+
+#: includes/class-firsencode-network-users-admin.php:76
+msgid "Network Users"
+msgstr ""
+
+#: includes/class-firsencode-network-users-admin.php:117
+#: includes/class-firsencode-network-users-admin.php:179
+msgid "You do not have permission to access this page."
+msgstr ""
+
+#: includes/class-firsencode-network-users-list-table.php:69
+msgid "Name"
+msgstr ""
+
+#: includes/class-firsencode-network-users-list-table.php:70
+msgid "Email"
+msgstr ""
+
+#: includes/class-firsencode-network-users-list-table.php:71
+msgid "Role"
+msgstr ""
+
+#: includes/class-firsencode-network-users-list-table.php:72
+msgid "Site"
+msgstr ""
+
+#. translators: 1: user name, 2: site name.
+#: includes/class-firsencode-network-users-list-table.php:92
+#, php-format
+msgid "Select %1$s on %2$s"
+msgstr ""
+
+#: includes/class-firsencode-network-users-list-table.php:152
+msgid "Remove from site"
+msgstr ""
+
+#: includes/class-firsencode-network-users-list-table.php:179
+msgid "No users found."
+msgstr ""
+
+#. translators: 1: number of removed memberships, 2: number of skipped ones.
+#: includes/views/admin-page.php:37
+#, php-format
+msgid "Removed from sites: %1$d. Skipped (super admins, yourself or not a member): %2$d."
+msgstr ""
+
+#: includes/views/admin-page.php:49
+msgid "All"
+msgstr ""
+
+#: includes/views/admin-page.php:66
+#: includes/views/admin-page.php:68
+msgid "Search users"
+msgstr ""
+
+#: includes/views/admin-page.php:67
+msgid "Email, username or name"
+msgstr ""
+
+#: includes/views/admin-page.php:72
+msgid "Remove the selected users from these sites? Their accounts are not deleted."
+msgstr ""
