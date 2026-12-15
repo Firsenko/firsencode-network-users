@@ -12,8 +12,9 @@ permissions:
   contents: read
 
 # A new push to the same PR cancels the run that is still going.
+# Pushes to main and manual runs each get their own group, so none is skipped.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -28,11 +29,15 @@ jobs:
           php-version: '8.2'
           tools: composer:v2, cs2pr
           coverage: none
+      # Version agreement, PHP syntax and package contents; the ZIP itself is uploaded only on main.
+      - name: Release package check
+        if: github.event_name == 'pull_request'
+        run: bash scripts/build-release.sh
       - uses: actions/cache@v4
         with:
           path: ~/.cache/composer/files
-          key: composer-${{ hashFiles('composer.json', 'composer.lock') }}
-          restore-keys: composer-
+          key: composer-${{ github.job }}-${{ matrix.php }}-${{ hashFiles('composer.json', 'composer.lock') }}
+          restore-keys: composer-${{ github.job }}-${{ matrix.php }}-
       - run: composer install --no-interaction --no-progress
       - run: vendor/bin/phpcs -q --report=checkstyle | cs2pr --graceful-warnings
 
@@ -55,8 +60,8 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: ~/.cache/composer/files
-          key: composer-${{ hashFiles('composer.json', 'composer.lock') }}
-          restore-keys: composer-
+          key: composer-${{ github.job }}-${{ matrix.php }}-${{ hashFiles('composer.json', 'composer.lock') }}
+          restore-keys: composer-${{ github.job }}-${{ matrix.php }}-
       # composer.lock is pinned to PHP 7.4; newer PHP versions resolve their own dev dependencies.
       - run: |
           composer config platform.php ${{ matrix.php }}
