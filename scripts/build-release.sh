@@ -54,6 +54,7 @@ while IFS= read -r -d '' php_file; do
 done < <(find "$STAGING_DIR" -name '*.php' -print0)
 
 [ -f "$STAGING_DIR/readme.txt" ] || fail "readme.txt missing from the package"
+[ -f "$STAGING_DIR/$SLUG.php" ] || fail "$SLUG.php missing from the package"
 
 mkdir -p "$DIST_DIR"
 rm -f "$ZIP_PATH" "$ZIP_PATH.sha256"

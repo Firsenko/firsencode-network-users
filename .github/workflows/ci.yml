@@ -4,14 +4,22 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+# A new push to the same PR cancels the run that is still going.
+# Pushes to main and manual runs each get their own group, so none is skipped.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   phpcs:
     name: PHPCS
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
@@ -19,16 +27,31 @@ jobs:
           php-version: '8.2'
           tools: composer:v2, cs2pr
           coverage: none
+      - name: Locate the Composer cache
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-${{ github.job }}-8.2-${{ hashFiles('composer.json', 'composer.lock') }}
+          restore-keys: composer-${{ github.job }}-8.2-
       - run: composer install --no-interaction --no-progress
       - run: vendor/bin/phpcs -q --report=checkstyle | cs2pr --graceful-warnings
 
   phpunit:
     name: PHPUnit (PHP ${{ matrix.php }})
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        php: ['7.4', '8.0', '8.1', '8.2', '8.3', '8.4']
+        # PRs test the lowest and highest PHP; main runs every version.
+        php: ${{ github.event_name == 'pull_request' && fromJSON('["7.4", "8.4"]') || fromJSON('["7.4", "8.0", "8.1", "8.2", "8.3", "8.4"]') }}
+        include:
+          # The release package check runs on the lowest supported PHP.
+          # Keep this version in sync with the Build ZIP job.
+          - php: '7.4'
+            package: true
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
@@ -36,15 +59,38 @@ jobs:
           php-version: ${{ matrix.php }}
           tools: composer:v2
           coverage: none
+      # Version agreement, PHP syntax on the lowest supported PHP and package contents.
+      # The ZIP itself is uploaded only from main. A failure here does not stop the tests.
+      - name: Release package check
+        id: package
+        if: github.event_name == 'pull_request' && matrix.package
+        continue-on-error: true
+        run: bash scripts/build-release.sh
       # composer.lock is pinned to PHP 7.4; newer PHP versions resolve their own dev dependencies.
+      # Resolve first, so the download cache is keyed by what this PHP version installs.
       - run: |
           composer config platform.php ${{ matrix.php }}
-          composer update --no-interaction --no-progress
+          composer update --no-install --no-interaction --no-progress
+      - name: Locate the Composer cache
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-${{ github.job }}-${{ matrix.php }}-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-${{ github.job }}-${{ matrix.php }}-
+      - run: composer install --no-interaction --no-progress
       - run: vendor/bin/phpunit
+      - name: Fail if the release package check failed
+        if: always() && steps.package.outcome == 'failure'
+        run: |
+          echo "::error::scripts/build-release.sh failed, see the Release package check step."
+          exit 1
 
   plugin-check:
     name: Plugin Check
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     needs: [phpcs]
     steps:
       - uses: actions/checkout@v4
@@ -60,12 +106,20 @@ jobs:
 
   build:
     name: Build ZIP
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     needs: [phpcs, phpunit]
     steps:
       - uses: actions/checkout@v4
+      # Same PHP as the PR release package check (matrix include with package: true).
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '7.4'
+          coverage: none
       - run: bash scripts/build-release.sh
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ github.event.repository.name }}-zip
           path: dist/*.zip
+          retention-days: 7
