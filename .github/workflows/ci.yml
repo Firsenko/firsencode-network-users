@@ -29,15 +29,11 @@ jobs:
           php-version: '8.2'
           tools: composer:v2, cs2pr
           coverage: none
-      # Version agreement, PHP syntax and package contents; the ZIP itself is uploaded only on main.
-      - name: Release package check
-        if: github.event_name == 'pull_request'
-        run: bash scripts/build-release.sh
       - uses: actions/cache@v4
         with:
           path: ~/.cache/composer/files
-          key: composer-${{ github.job }}-${{ matrix.php }}-${{ hashFiles('composer.json', 'composer.lock') }}
-          restore-keys: composer-${{ github.job }}-${{ matrix.php }}-
+          key: composer-${{ github.job }}-8.2-${{ hashFiles('composer.json', 'composer.lock') }}
+          restore-keys: composer-${{ github.job }}-8.2-
       - run: composer install --no-interaction --no-progress
       - run: vendor/bin/phpcs -q --report=checkstyle | cs2pr --graceful-warnings
 
@@ -57,16 +53,30 @@ jobs:
           php-version: ${{ matrix.php }}
           tools: composer:v2
           coverage: none
+      # Version agreement, PHP syntax on the lowest supported PHP and package contents.
+      # The ZIP itself is uploaded only from main. A failure here does not stop the tests.
+      - name: Release package check
+        id: package
+        if: github.event_name == 'pull_request' && matrix.php == '7.4'
+        continue-on-error: true
+        run: bash scripts/build-release.sh
+      # composer.lock is pinned to PHP 7.4; newer PHP versions resolve their own dev dependencies.
+      # Resolve first, so the download cache is keyed by what this PHP version installs.
+      - run: |
+          composer config platform.php ${{ matrix.php }}
+          composer update --no-install --no-interaction --no-progress
       - uses: actions/cache@v4
         with:
           path: ~/.cache/composer/files
-          key: composer-${{ github.job }}-${{ matrix.php }}-${{ hashFiles('composer.json', 'composer.lock') }}
+          key: composer-${{ github.job }}-${{ matrix.php }}-${{ hashFiles('composer.lock') }}
           restore-keys: composer-${{ github.job }}-${{ matrix.php }}-
-      # composer.lock is pinned to PHP 7.4; newer PHP versions resolve their own dev dependencies.
-      - run: |
-          composer config platform.php ${{ matrix.php }}
-          composer update --no-interaction --no-progress
+      - run: composer install --no-interaction --no-progress
       - run: vendor/bin/phpunit
+      - name: Fail if the release package check failed
+        if: steps.package.outcome == 'failure'
+        run: |
+          echo "::error::scripts/build-release.sh failed, see the Release package check step."
+          exit 1
 
   plugin-check:
     name: Plugin Check
@@ -93,6 +103,11 @@ jobs:
     needs: [phpcs, phpunit]
     steps:
       - uses: actions/checkout@v4
+      # Same PHP as the PR release package check (the lowest supported version).
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '7.4'
+          coverage: none
       - run: bash scripts/build-release.sh
       - uses: actions/upload-artifact@v4
         with:
