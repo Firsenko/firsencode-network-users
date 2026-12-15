@@ -3,15 +3,24 @@ name: CI
 on:
   push:
     branches: [main]
+    paths-ignore: ['**.md', 'docs/**', '.claude/**']
   pull_request:
+    paths-ignore: ['**.md', 'docs/**', '.claude/**']
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+# A new push to the same PR cancels the run that is still going.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   phpcs:
     name: PHPCS
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
@@ -19,16 +28,23 @@ jobs:
           php-version: '8.2'
           tools: composer:v2, cs2pr
           coverage: none
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/composer/files
+          key: composer-${{ hashFiles('composer.json', 'composer.lock') }}
+          restore-keys: composer-
       - run: composer install --no-interaction --no-progress
       - run: vendor/bin/phpcs -q --report=checkstyle | cs2pr --graceful-warnings
 
   phpunit:
     name: PHPUnit (PHP ${{ matrix.php }})
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        php: ['7.4', '8.0', '8.1', '8.2', '8.3', '8.4']
+        # PRs test the lowest and highest PHP; main runs every version.
+        php: ${{ github.event_name == 'pull_request' && fromJSON('["7.4", "8.4"]') || fromJSON('["7.4", "8.0", "8.1", "8.2", "8.3", "8.4"]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
@@ -36,6 +52,11 @@ jobs:
           php-version: ${{ matrix.php }}
           tools: composer:v2
           coverage: none
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/composer/files
+          key: composer-${{ hashFiles('composer.json', 'composer.lock') }}
+          restore-keys: composer-
       # composer.lock is pinned to PHP 7.4; newer PHP versions resolve their own dev dependencies.
       - run: |
           composer config platform.php ${{ matrix.php }}
@@ -45,6 +66,7 @@ jobs:
   plugin-check:
     name: Plugin Check
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     needs: [phpcs]
     steps:
       - uses: actions/checkout@v4
@@ -60,7 +82,9 @@ jobs:
 
   build:
     name: Build ZIP
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     needs: [phpcs, phpunit]
     steps:
       - uses: actions/checkout@v4
@@ -69,3 +93,4 @@ jobs:
         with:
           name: ${{ github.event.repository.name }}-zip
           path: dist/*.zip
+          retention-days: 7
